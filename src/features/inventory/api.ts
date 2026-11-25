@@ -1,5 +1,5 @@
 import apiClient from "../../api/apiClient";
-import { Order } from "../../api/commerceApi";
+import { Order, OrderStatus } from "../../api/commerceApi";
 
 export interface StaffDashboard {
   ordersToday: number;
@@ -15,8 +15,10 @@ export interface Voucher {
   discountType: "fixed" | "percent";
   discountValue: number;
   minimumSubtotal: number;
+  maximumDiscount: number | null;
   usageLimit: number | null;
   usedCount: number;
+  expiresAt: string | null;
   isActive: boolean;
 }
 
@@ -31,7 +33,10 @@ export interface CodSettings {
 const staffApi = {
   dashboard: () => apiClient.get<StaffDashboard>("/dashboard"),
   orders: () => apiClient.get<Order[]>("/staff/orders"),
-  updateOrder: (id: string, data: Partial<Order> & { deliveryNote?: string }) =>
+  updateOrder: (
+    id: string,
+    data: Partial<Order> & { deliveryNote?: string; status?: OrderStatus },
+  ) =>
     apiClient.patch<Order>(`/staff/orders/${id}`, data),
   vouchers: () => apiClient.get<Voucher[]>("/vouchers"),
   createVoucher: (data: {
@@ -39,8 +44,10 @@ const staffApi = {
     discountType: "fixed" | "percent";
     discountValue: number;
     minimumSubtotal: number;
+    maximumDiscount?: number;
     usageLimit?: number;
-  }) => apiClient.post("/vouchers", data),
+    expiresAt?: string;
+  }) => apiClient.post<Voucher>("/vouchers", data),
   setVoucherActive: (id: string, isActive: boolean) =>
     apiClient.patch(`/vouchers/${id}`, { isActive }),
   codSettings: () => apiClient.get<CodSettings>("/settings/cod"),

@@ -14,10 +14,13 @@ Lucide icons. Domain code lives under `src/features`; route files in
 
 Customers sign in with Google and get a personal dashboard for orders,
 addresses, account details, favorites, and saved items. The cart and checkout
-support COD, VNPay, voucher codes, and bank-transfer QR. QR transfers require
-staff verification. Staff use `/staff`; admin-only settings and role controls
-appear only for admins. Store managers can manage catalog/inventory, vouchers,
-orders, and delivery tracking.
+support COD, VNPay, voucher codes, and bank-transfer QR. Voucher discounts are
+validated against the cart before checkout and shown in the order total. QR
+transfers require staff verification. Customers can track order status,
+carrier, tracking number, and estimated delivery date. Staff use `/staff`;
+admin-only settings and role controls appear only for admins. Store managers
+can manage catalog/inventory, vouchers, orders, and manual shipping details
+without a carrier API integration.
 
 ## Structure
 
@@ -31,6 +34,9 @@ orders, and delivery tracking.
 - `src/api` and `src/lib`: shared API clients, constants, and utilities.
 - `src/styles/globals.css`: Tailwind 4 theme tokens and global styles.
 
-Product browsing, category tabs, search, product reviews, and pagination use
-the PostgreSQL-backed backend. UI access controls are for navigation only;
-the backend enforces every staff permission.
+The homepage introduces product categories; customers can search and browse
+the paginated catalog at `/products`. Product reviews and account data use the
+PostgreSQL-backed backend. `/staff` is the shared staff console, with extra
+tabs for admins; inventory is also available independently at
+`/staff/inventory`, and `/admin` redirects to `/staff`. UI access controls are
+for navigation only; the backend enforces every staff permission.

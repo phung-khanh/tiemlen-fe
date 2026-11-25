@@ -1,76 +1,23 @@
-import {
-  ArrowRight,
-  Search,
-} from "lucide-react";
+import { ArrowRight, Heart, PackageCheck, Sparkles } from "lucide-react";
 import Head from "next/head";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import toast from "react-hot-toast";
 import productApi from "../features/products/api";
-import ProductCard from "../features/products/ProductCard";
-import ProductDetailsModal from "../features/products/ProductDetailsModal";
-import { Category, Product } from "../features/products/types";
+import { Category } from "../features/products/types";
 import type { NextPageWithLayout } from "../components/layouts/types";
 import StoreLayout from "../components/layouts/StoreLayout";
 
-const PAGE_SIZE = 12;
-
 const Home: NextPageWithLayout = () => {
-  const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [search, setSearch] = useState("");
-  const [searchText, setSearchText] = useState("");
-  const [activeCategory, setActiveCategory] = useState("");
-  const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    productApi
-      .listProducts({
-        page,
-        limit: PAGE_SIZE,
-        search: search.trim() || undefined,
-        category: activeCategory || undefined,
-      })
-      .then(({ data }) => {
-        if (!active) return;
-        setProducts(data.data);
-        setTotal(data.total);
-      })
-      .catch((error: unknown) => {
-        console.error("Could not load products:", error);
-        if (active) toast.error("Không thể tải danh sách sản phẩm.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [page, search, activeCategory]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setSearch(searchText.trim());
-      setPage(1);
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [searchText]);
 
   useEffect(() => {
     productApi
       .listCategories()
       .then(({ data }) => setCategories(data))
-      .catch((error: unknown) => {
-        console.error("Could not load product categories:", error);
-      });
+      .catch((error: unknown) =>
+        console.error("Could not load product categories:", error),
+      );
   }, []);
-
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <>
@@ -110,7 +57,7 @@ const Home: NextPageWithLayout = () => {
                   href="#shop"
                   className="mt-8 inline-flex items-center gap-3 rounded-full bg-sand-50 px-5 py-3 text-sm font-semibold text-ink transition hover:bg-white"
                 >
-                  Xem sản phẩm
+                  Khám phá theo danh mục
                   <ArrowRight size={16} />
                 </a>
               </div>
@@ -129,126 +76,73 @@ const Home: NextPageWithLayout = () => {
             <div className="flex flex-col gap-6 border-b border-line pb-7 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-clay">
-                  Chọn món bạn yêu
+                  Bắt đầu từ điều bạn thích
                 </p>
                 <h2 className="mt-2 font-serif text-3xl font-medium tracking-tight sm:text-4xl">
-                  Sản phẩm thủ công
+                  Khám phá theo danh mục
                 </h2>
+                <p className="mt-2 max-w-xl text-sm leading-6 text-muted">
+                  Chọn một nhóm sản phẩm để tìm món đồ phù hợp — hoặc xem toàn
+                  bộ bộ sưu tập.
+                </p>
               </div>
-              <label className="flex h-12 w-full items-center gap-3 rounded-full border border-line bg-white px-4 text-muted transition focus-within:border-olive sm:max-w-xs">
-                <Search size={17} />
-                <input
-                  type="search"
-                  value={searchText}
-                  onChange={(event) => setSearchText(event.target.value)}
-                  placeholder="Tìm sản phẩm..."
-                  aria-label="Tìm sản phẩm"
-                  className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted/70"
-                />
-              </label>
-            </div>
-
-            <div className="flex gap-2 overflow-x-auto py-6">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveCategory("");
-                  setPage(1);
-                }}
-                className={`shrink-0 rounded-full px-4 py-2 text-xs font-medium transition ${
-                  activeCategory
-                    ? "border border-line bg-white text-muted hover:border-olive hover:text-ink"
-                    : "bg-ink text-white"
-                }`}
+              <Link
+                href="/products"
+                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-ink px-5 text-sm font-medium text-white transition hover:bg-olive"
               >
-                Tất cả
-              </button>
-              {categories.map((category) => (
-                <button
-                  type="button"
-                  key={category.id}
-                  onClick={() => {
-                    setActiveCategory(category.name);
-                    setPage(1);
-                  }}
-                  className={`shrink-0 rounded-full px-4 py-2 text-xs font-medium transition ${
-                    activeCategory === category.name
-                      ? "bg-ink text-white"
-                      : "border border-line bg-white text-muted hover:border-olive hover:text-ink"
-                  }`}
-                >
-                  {category.name}
-                </button>
-              ))}
+                Xem tất cả sản phẩm <ArrowRight size={16} />
+              </Link>
             </div>
 
-            {loading ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {Array.from({ length: 8 }, (_, index) => (
-                  <div
-                    key={index}
-                    className="aspect-[4/5.4] animate-pulse rounded-3xl bg-sand-100"
-                  />
-                ))}
-              </div>
-            ) : products.length > 0 ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {products.map((product) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    onSelect={setSelectedProduct}
-                  />
+            {categories.length > 0 ? (
+              <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {categories.slice(0, 4).map((category, index) => (
+                  <Link
+                    key={category.id}
+                    href={`/products?category=${encodeURIComponent(category.name)}`}
+                    className="group rounded-3xl border border-line bg-white p-5 transition hover:-translate-y-1 hover:border-olive/40 hover:shadow-lg"
+                  >
+                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-sand-100 font-serif text-lg text-olive transition group-hover:bg-olive group-hover:text-white">
+                      0{index + 1}
+                    </span>
+                    <h3 className="mt-5 font-serif text-xl font-medium">
+                      {category.name}
+                    </h3>
+                    <p className="mt-2 min-h-10 text-sm leading-5 text-muted">
+                      {category.description || "Những món đồ len làm thủ công tỉ mỉ."}
+                    </p>
+                    <span className="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-olive">
+                      Khám phá <ArrowRight size={14} />
+                    </span>
+                  </Link>
                 ))}
               </div>
             ) : (
-              <div className="rounded-3xl border border-dashed border-line bg-white px-6 py-20 text-center">
-                <p className="font-serif text-2xl text-ink">
-                  Chưa tìm thấy sản phẩm
-                </p>
-                <p className="mt-2 text-sm text-muted">
-                  Thử một từ khóa khác hoặc chọn danh mục khác nhé.
-                </p>
+              <div className="mt-7 rounded-3xl border border-line bg-white p-6 text-sm text-muted">
+                Đang cập nhật các danh mục sản phẩm. Bạn vẫn có thể xem toàn bộ
+                bộ sưu tập.
               </div>
             )}
 
-            {pageCount > 1 && (
-              <div className="mt-10 flex items-center justify-center gap-5">
-                <button
-                  type="button"
-                  disabled={page === 1}
-                  onClick={() => setPage((current) => current - 1)}
-                  className="rounded-full border border-line bg-white px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Trước
-                </button>
-                <span className="text-sm text-muted">
-                  Trang {page} / {pageCount}
-                </span>
-                <button
-                  type="button"
-                  disabled={page === pageCount}
-                  onClick={() => setPage((current) => current + 1)}
-                  className="rounded-full border border-line bg-white px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Tiếp
-                </button>
-              </div>
+            {categories.length > 4 && (
+              <Link
+                href="/products"
+                className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-olive hover:text-clay"
+              >
+                Còn {categories.length - 4} danh mục khác
+                <ArrowRight size={15} />
+              </Link>
             )}
-
-            <p className="mt-8 text-center text-xs text-muted">
-              {total} sản phẩm · Được cập nhật thường xuyên
-            </p>
           </section>
 
           <section className="mx-auto max-w-7xl px-5 pb-16 sm:px-8">
             <div className="grid gap-4 md:grid-cols-3">
               {[
-                ["Ưu đãi đầu mùa", "Ưu đãi mới được cập nhật tại giỏ hàng."],
+                ["Dễ chọn", "Khám phá bộ sưu tập theo từng danh mục riêng."],
                 ["Làm thủ công", "Mỗi món đồ được đan móc riêng tại Việt Nam."],
                 [
-                  "Giao hàng tận nơi",
-                  "Theo dõi trạng thái giao hàng trong tài khoản.",
+                  "Đồng hành cùng bạn",
+                  "Lưu món yêu thích và theo dõi đơn hàng trong tài khoản.",
                 ],
               ].map(([title, description], index) => (
                 <article
@@ -256,6 +150,15 @@ const Home: NextPageWithLayout = () => {
                   className={`relative overflow-hidden rounded-3xl border border-white/60 p-6 shadow-lg backdrop-blur-xl ${index === 1 ? "bg-olive text-white" : "bg-white/65 text-ink"}`}
                 >
                   <span className="absolute -right-7 -top-8 h-28 w-28 rounded-full border border-current/10" />
+                  <span className="inline-flex items-center justify-center rounded-full bg-current/10 p-2">
+                    {index === 0 ? (
+                      <Sparkles size={16} />
+                    ) : index === 1 ? (
+                      <Heart size={16} />
+                    ) : (
+                      <PackageCheck size={16} />
+                    )}
+                  </span>
                   <p className="text-[10px] font-semibold uppercase tracking-[.2em] opacity-70">
                     Tiệm Len Của Ly
                   </p>
@@ -283,10 +186,10 @@ const Home: NextPageWithLayout = () => {
                 </p>
               </div>
               <Link
-                href="/staff"
+                href="/products"
                 className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-olive hover:text-clay"
               >
-                Quản lý cửa hàng
+                Tìm món đồ của bạn
                 <ArrowRight size={16} />
               </Link>
             </div>
@@ -298,12 +201,6 @@ const Home: NextPageWithLayout = () => {
           <span>Đồ len thủ công, làm bằng sự tỉ mỉ.</span>
         </footer>
       </div>
-      {selectedProduct && (
-        <ProductDetailsModal
-          product={selectedProduct}
-          onClose={() => setSelectedProduct(null)}
-        />
-      )}
     </>
   );
 };

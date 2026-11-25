@@ -9,6 +9,10 @@ import commerceApi, { Order, PersonalProduct, ShippingAddress } from "../../api/
 import type { NextPageWithLayout } from "../../components/layouts/types";
 import StoreLayout from "../../components/layouts/StoreLayout";
 import { TOKEN_STORAGE_KEY } from "../../lib/constants";
+import {
+  formatDeliveryDate,
+  orderStatusInfo,
+} from "../../features/orders/orderStatus";
 
 type AccountTab = "orders" | "favorites" | "saved" | "addresses" | "profile";
 const money = (value: number) =>
@@ -31,6 +35,14 @@ const AccountPage: NextPageWithLayout = () => {
   const [products, setProducts] = useState<PersonalProduct[]>([]);
   const [addresses, setAddresses] = useState<ShippingAddress[]>([]);
   const [loading, setLoading] = useState(true);
+  const [sectionResult, setSectionResult] = useState<{
+    tab: AccountTab;
+    error: string | null;
+  } | null>(null);
+  const sectionLoading =
+    tab !== "profile" && sectionResult?.tab !== tab;
+  const sectionError =
+    sectionResult?.tab === tab ? sectionResult.error || "" : "";
 
   useEffect(() => {
     if (!window.localStorage.getItem(TOKEN_STORAGE_KEY)) {
@@ -49,16 +61,43 @@ const AccountPage: NextPageWithLayout = () => {
 
   useEffect(() => {
     if (!user) return;
-    if (tab === "orders") {
-      commerceApi.getOrders().then(({ data }) => setOrders(data)).catch(() => toast.error("Không thể tải đơn hàng."));
-    } else if (tab === "favorites" || tab === "saved") {
-      commerceApi
-        .getPersonalProducts(tab)
-        .then(({ data }) => setProducts(data))
-        .catch(() => toast.error("Không thể tải danh sách sản phẩm."));
-    } else if (tab === "addresses") {
-      commerceApi.getAddresses().then(({ data }) => setAddresses(data)).catch(() => toast.error("Không thể tải địa chỉ."));
+    if (tab === "profile") {
+      return;
     }
+
+    let active = true;
+
+    const loadSection = async () => {
+      try {
+        if (tab === "orders") {
+          const { data } = await commerceApi.getOrders();
+          if (active) setOrders(data);
+        } else if (tab === "favorites" || tab === "saved") {
+          const { data } = await commerceApi.getPersonalProducts(tab);
+          if (active) setProducts(data);
+        } else if (tab === "addresses") {
+          const { data } = await commerceApi.getAddresses();
+          if (active) setAddresses(data);
+        }
+        if (active) setSectionResult({ tab, error: null });
+      } catch (error) {
+        console.error(`Could not load account ${tab}:`, error);
+        if (!active) return;
+        const message =
+          tab === "orders"
+            ? "Không thể tải đơn hàng."
+            : tab === "addresses"
+              ? "Không thể tải địa chỉ."
+              : "Không thể tải danh sách sản phẩm.";
+        setSectionResult({ tab, error: message });
+        toast.error(message);
+      }
+    };
+
+    void loadSection();
+    return () => {
+      active = false;
+    };
   }, [tab, user]);
 
   const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
@@ -131,9 +170,18 @@ const AccountPage: NextPageWithLayout = () => {
             <p className="mt-2 text-sm text-muted">{user?.email}</p>
           </div>
           <div className="grid gap-6 lg:grid-cols-[230px_1fr]">
-            <nav className="flex gap-2 overflow-auto rounded-3xl border border-white/70 bg-white/50 p-3 backdrop-blur-xl lg:flex-col">
+            <nav aria-label="Các mục tài khoản" role="tablist" className="flex gap-2 overflow-auto rounded-3xl border border-white/70 bg-white/50 p-3 backdrop-blur-xl lg:flex-col">
               {tabs.map(({ id, label, icon: Icon }) => (
-                <button key={id} onClick={() => setTab(id)} className={`flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm transition ${tab === id ? "bg-olive text-white shadow-md" : "text-muted hover:bg-white/70 hover:text-ink"}`}>
+                <button
+                  key={id}
+                  id={`account-tab-${id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === id}
+                  aria-controls="account-panel"
+                  onClick={() => setTab(id)}
+                  className={`flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive ${tab === id ? "bg-olive text-white shadow-md" : "text-muted hover:bg-white/70 hover:text-ink"}`}
+                >
                   <Icon size={17} />{label}
                 </button>
               ))}
@@ -148,39 +196,124 @@ const AccountPage: NextPageWithLayout = () => {
                 <LogOut size={17} />Đăng xuất
               </button>
             </nav>
-            <section className="min-h-[420px] rounded-3xl border border-white/70 bg-white/55 p-5 shadow-lg shadow-ink/5 backdrop-blur-2xl sm:p-8">
+            <section
+              id="account-panel"
+              role="tabpanel"
+              aria-labelledby={`account-tab-${tab}`}
+              aria-busy={sectionLoading}
+              className="min-h-[420px] rounded-3xl border border-white/70 bg-white/55 p-5 shadow-lg shadow-ink/5 backdrop-blur-2xl sm:p-8"
+            >
               <h2 className="font-serif text-2xl">
                 {tabs.find((item) => item.id === tab)?.label}
               </h2>
-              {tab === "orders" && (
+              {sectionLoading && (
+                <p className="mt-8 rounded-2xl bg-white/70 p-6 text-sm text-muted" role="status">
+                  Đang tải thông tin...
+                </p>
+              )}
+              {sectionError && !sectionLoading && (
+                <div className="mt-6 rounded-2xl border border-clay/30 bg-white/75 p-5 text-sm text-muted" role="alert">
+                  {sectionError} Vui lòng chọn lại mục này để thử lại.
+                </div>
+              )}
+              {tab === "orders" && !sectionLoading && !sectionError && (
                 <div className="mt-6 space-y-4">
                   {orders.length ? orders.map((order) => (
                     <article key={order.id} className="rounded-2xl border border-line bg-white/75 p-5">
                       <div className="flex flex-wrap justify-between gap-3">
-                        <div><p className="font-semibold">{order.orderNumber}</p><p className="mt-1 text-xs text-muted">{new Date(order.createdAt).toLocaleDateString("vi-VN")}</p></div>
-                        <span className="rounded-full bg-sand-100 px-3 py-1 text-xs capitalize">{order.status.replaceAll("_", " ")}</span>
+                        <div>
+                          <p className="font-semibold">{order.orderNumber}</p>
+                          <p className="mt-1 text-xs text-muted">
+                            Đặt ngày {new Date(order.createdAt).toLocaleDateString("vi-VN")}
+                          </p>
+                        </div>
+                        <span className={`h-fit rounded-full px-3 py-1 text-xs font-medium ${orderStatusInfo[order.status].className}`}>
+                          {orderStatusInfo[order.status].label}
+                        </span>
                       </div>
                       <p className="mt-4 text-sm text-muted">{order.items?.map((item) => `${item.name} × ${item.quantity}`).join(" · ")}</p>
-                      {order.trackingNumber && <p className="mt-2 text-xs text-muted">Mã vận đơn: {order.trackingNumber}</p>}
-                      <p className="mt-3 font-semibold">{money(Number(order.total))} <span className="text-xs font-normal text-muted">· {order.paymentMethod.toUpperCase()} / {order.paymentStatus}</span></p>
+                      <div className="mt-4 grid gap-3 rounded-xl bg-sand-50 p-4 text-xs sm:grid-cols-3">
+                        <div>
+                          <p className="text-muted">Đơn vị vận chuyển</p>
+                          <p className="mt-1 font-medium text-ink">
+                            {order.shippingCarrier || "Chưa cập nhật"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-muted">Mã vận đơn</p>
+                          <p className="mt-1 font-medium text-ink">
+                            {order.trackingNumber || "Chưa cập nhật"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-muted">Ngày giao dự kiến</p>
+                          <p className="mt-1 font-medium text-ink">
+                            {order.estimatedDeliveryDate
+                              ? formatDeliveryDate(order.estimatedDeliveryDate.slice(0, 10))
+                              : "Chưa cập nhật"}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="mt-4 space-y-1.5 border-t border-line pt-3 text-xs">
+                        <div className="flex justify-between gap-3 text-muted">
+                          <span>Tạm tính</span><span>{money(Number(order.subtotal))}</span>
+                        </div>
+                        {Number(order.discountAmount) > 0 && (
+                          <div className="flex justify-between gap-3 text-emerald-800">
+                            <span>Voucher {order.voucherCode ? `· ${order.voucherCode}` : ""}</span>
+                            <span>−{money(Number(order.discountAmount))}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between gap-3 text-muted">
+                          <span>Phí giao hàng</span><span>{money(Number(order.shippingFee))}</span>
+                        </div>
+                        <div className="flex justify-between gap-3 pt-1 text-sm font-semibold text-ink">
+                          <span>Tổng thanh toán · {order.paymentMethod.toUpperCase()} / {order.paymentStatus}</span>
+                          <span>{money(Number(order.total))}</span>
+                        </div>
+                      </div>
                       {["confirmed", "pending_payment"].includes(order.status) && order.paymentMethod !== "vnpay" && order.paymentStatus !== "paid" && (
                         <button onClick={() => void cancelOrder(order)} className="mt-3 rounded-full border border-line px-4 py-2 text-xs text-muted hover:border-clay hover:text-clay">Hủy đơn</button>
                       )}
                     </article>
-                  )) : <p className="mt-8 text-sm text-muted">Đơn hàng của bạn sẽ xuất hiện tại đây.</p>}
+                  )) : (
+                    <div className="rounded-2xl border border-dashed border-line bg-white/70 px-5 py-10 text-center">
+                      <p className="font-serif text-xl">Bạn chưa có đơn hàng</p>
+                      <p className="mt-2 text-sm text-muted">
+                        Những đơn hàng đã đặt sẽ được cập nhật tại đây.
+                      </p>
+                      <Link href="/products" className="mt-5 inline-flex rounded-full bg-ink px-5 py-2.5 text-sm text-white hover:bg-olive">
+                        Khám phá sản phẩm
+                      </Link>
+                    </div>
+                  )}
                 </div>
               )}
-              {(tab === "favorites" || tab === "saved") && (
-                <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  {products.map((product) => (
-                    <article key={product.id} className="overflow-hidden rounded-2xl border border-line bg-white/80">
-                      {product.image && <img src={product.image} alt={product.name} className="aspect-square w-full object-cover" />}
-                      <div className="p-4"><h3 className="font-medium">{product.name}</h3><p className="mt-1 text-sm text-olive">{money(product.price)}</p></div>
-                    </article>
-                  ))}
-                </div>
+              {(tab === "favorites" || tab === "saved") && !sectionLoading && !sectionError && (
+                products.length ? (
+                  <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {products.map((product) => (
+                      <article key={product.id} className="overflow-hidden rounded-2xl border border-line bg-white/80">
+                        {product.image && <img src={product.image} alt={product.name} loading="lazy" className="aspect-square w-full object-cover" />}
+                        <div className="p-4"><h3 className="font-medium">{product.name}</h3><p className="mt-1 text-sm text-olive">{money(product.price)}</p></div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mt-6 rounded-2xl border border-dashed border-line bg-white/70 px-5 py-10 text-center">
+                    <p className="font-serif text-xl">
+                      {tab === "favorites" ? "Chưa có sản phẩm yêu thích" : "Chưa có sản phẩm để dành"}
+                    </p>
+                    <p className="mt-2 text-sm text-muted">
+                      Lưu những món bạn thích để dễ dàng tìm lại sau.
+                    </p>
+                    <Link href="/products" className="mt-5 inline-flex rounded-full bg-ink px-5 py-2.5 text-sm text-white hover:bg-olive">
+                      Tìm sản phẩm
+                    </Link>
+                  </div>
+                )
               )}
-              {tab === "profile" && user && (
+              {tab === "profile" && user && !sectionLoading && (
                 <form onSubmit={saveProfile} className="mt-6 max-w-lg space-y-4">
                   <label className="block text-sm">Họ và tên<input name="fullName" defaultValue={user.fullName || ""} required className="mt-2 h-12 w-full rounded-xl border border-line bg-white/80 px-4" /></label>
                   <label className="block text-sm">Email<input value={user.email} disabled className="mt-2 h-12 w-full rounded-xl border border-line bg-sand-50 px-4 text-muted" /></label>
@@ -188,7 +321,7 @@ const AccountPage: NextPageWithLayout = () => {
                   <button className="rounded-full bg-ink px-6 py-3 text-sm font-medium text-white hover:bg-olive">Lưu thông tin</button>
                 </form>
               )}
-              {tab === "addresses" && (
+              {tab === "addresses" && !sectionLoading && !sectionError && (
                 <div className="mt-6 grid gap-8 xl:grid-cols-[1fr_1fr]">
                   <div className="space-y-3">
                     {addresses.map((address, index) => (

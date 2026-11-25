@@ -1,4 +1,4 @@
-import { ArrowRight, Flower2, Menu, ShoppingBag, UserRound, X } from "lucide-react";
+import { Flower2, ShoppingBag, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import authApi from "../../api/authApi";
@@ -26,7 +26,6 @@ const readStoredUser = (): StoreUser | null => {
 export default function StoreHeader() {
   const [user, setUser] = useState<StoreUser | null>(null);
   const [cartCount, setCartCount] = useState(0);
-  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -105,32 +104,31 @@ export default function StoreHeader() {
   const displayName = user?.fullName?.trim() || user?.username || "Tài khoản";
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line/80 bg-sand-50/90 backdrop-blur-xl">
-      <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-5 px-4 sm:px-7">
+    <header className="sticky top-0 z-30 border-b border-line/80 bg-white/95 backdrop-blur-xl">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-7">
         <Link href="/" className="group flex shrink-0 items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-clay text-white transition group-hover:rotate-[-8deg]">
+          <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-olive text-white transition group-hover:-rotate-6">
             <Flower2 size={18} strokeWidth={1.7} />
           </span>
-          <span>
-            <span className="block font-serif text-base font-semibold leading-5 tracking-tight sm:text-lg">
-              Tiệm Len Của Ly
-            </span>
-            <span className="hidden text-[9px] font-medium uppercase tracking-[0.17em] text-muted sm:block">
-              Made slowly, made with love
-            </span>
+          <span className="font-serif text-base font-semibold leading-5 tracking-tight sm:text-lg">
+            Tiệm Len Của Ly
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-7 text-sm text-muted md:flex">
-          <a className="transition hover:text-ink" href="#shop">Sản phẩm</a>
-          <a className="transition hover:text-ink" href="#story">Câu chuyện</a>
+        <nav aria-label="Điều hướng chính">
+          <Link
+            className="rounded-full px-3 py-2 text-sm font-medium text-ink transition hover:bg-sand-50 hover:text-olive sm:px-4"
+            href="/products"
+          >
+            Sản phẩm
+          </Link>
         </nav>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <Link
             href="/cart"
             aria-label={`Giỏ hàng${cartCount ? `, ${cartCount} sản phẩm` : ""}`}
-            className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white/70 text-ink transition hover:bg-white"
+            className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white text-ink transition hover:border-olive/40 hover:bg-sand-50"
           >
             <ShoppingBag size={18} />
             {cartCount > 0 && (
@@ -143,7 +141,8 @@ export default function StoreHeader() {
           {user ? (
             <Link
               href={accountHref}
-              className="inline-flex h-10 items-center gap-2 rounded-full border border-line bg-white/70 px-2.5 text-sm text-ink transition hover:bg-white sm:px-3"
+              aria-label={displayName}
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-line bg-white px-2.5 text-sm text-ink transition hover:border-olive/40 hover:bg-sand-50 sm:px-3"
             >
               {user.avatar ? (
                 <img
@@ -167,44 +166,8 @@ export default function StoreHeader() {
               <span className="hidden sm:inline">Đăng nhập</span>
             </Link>
           )}
-
-          <a
-            href="#shop"
-            className="hidden items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-white transition hover:bg-olive lg:inline-flex"
-          >
-            Khám phá <ArrowRight size={15} />
-          </a>
-          <button
-            type="button"
-            aria-label={menuOpen ? "Đóng menu" : "Mở menu"}
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line text-ink md:hidden"
-          >
-            {menuOpen ? <X size={18} /> : <Menu size={18} />}
-          </button>
         </div>
       </div>
-
-      {menuOpen && (
-        <nav className="space-y-1 border-t border-line bg-sand-50/95 px-5 py-3 text-sm text-muted backdrop-blur-xl md:hidden">
-          <a href="#shop" onClick={() => setMenuOpen(false)} className="block rounded-xl px-3 py-2.5 hover:bg-white">
-            Sản phẩm
-          </a>
-          <a href="#story" onClick={() => setMenuOpen(false)} className="block rounded-xl px-3 py-2.5 hover:bg-white">
-            Câu chuyện
-          </a>
-          {user ? (
-            <Link href={accountHref} onClick={() => setMenuOpen(false)} className="block rounded-xl px-3 py-2.5 hover:bg-white">
-              {isStaff ? "Quản lý cửa hàng" : "Tài khoản của tôi"}
-            </Link>
-          ) : (
-            <Link href="/auth/sign-in" onClick={() => setMenuOpen(false)} className="block rounded-xl px-3 py-2.5 hover:bg-white">
-              Đăng nhập bằng Google
-            </Link>
-          )}
-        </nav>
-      )}
     </header>
   );
 }

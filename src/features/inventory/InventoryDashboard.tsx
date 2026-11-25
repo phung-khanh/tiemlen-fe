@@ -262,14 +262,14 @@ export default function InventoryDashboard() {
             Không thể tải kho hàng
           </h1>
           <p className="mt-2 text-sm leading-6 text-muted">
-            Hãy đăng nhập bằng tài khoản quản trị hoặc thử tải lại trang.
+            Hãy kiểm tra quyền truy cập hoặc thử tải lại trang.
           </p>
           <div className="mt-6 flex justify-center gap-3">
             <Link
-              href="/auth/sign-in"
+              href="/staff"
               className="rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white"
             >
-              Đăng nhập
+              Bảng điều khiển
             </Link>
             <button
               type="button"
@@ -287,7 +287,7 @@ export default function InventoryDashboard() {
   return (
     <div className="min-h-screen bg-sand-50 text-ink">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-line bg-white px-5 py-6 lg:flex">
-        <Link href="/" className="flex items-center gap-3 px-2">
+        <Link href="/staff" className="flex items-center gap-3 px-2">
           <span className="grid h-10 w-10 place-items-center rounded-2xl bg-olive text-white">
             <Package size={20} />
           </span>
@@ -296,13 +296,13 @@ export default function InventoryDashboard() {
               Tiệm Len Của Ly
             </span>
             <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
-              Quản trị cửa hàng
+              Quản lý kho
             </span>
           </span>
         </Link>
 
         <p className="mb-2 mt-10 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
-          Cửa hàng
+          Điều hướng
         </p>
         <nav className="space-y-1">
           <a
@@ -327,17 +327,16 @@ export default function InventoryDashboard() {
           </button>
         </nav>
 
-        <div className="mt-auto rounded-2xl bg-olive p-4 text-white">
-          <p className="font-serif text-lg">Làm bằng sự tỉ mỉ</p>
-          <p className="mt-1 text-xs leading-5 text-white/70">
-            Theo dõi số lượng để mỗi món đồ luôn sẵn sàng đến tay khách hàng.
+        <div className="mt-auto rounded-2xl border border-line bg-sand-50 p-4">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+            Quản trị cửa hàng
           </p>
           <Link
-            href="/"
-            className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-sand-100 hover:text-white"
+            href="/staff"
+            className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-olive hover:text-clay"
           >
             <ArrowLeft size={14} />
-            Về cửa hàng
+            Về bảng điều khiển
           </Link>
         </div>
       </aside>
@@ -347,7 +346,7 @@ export default function InventoryDashboard() {
           <div className="mx-auto flex h-[72px] max-w-[1500px] items-center justify-between px-5 sm:px-8">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-clay">
-                Tiệm Len Của Ly
+                Quản trị cửa hàng
               </p>
               <h1 className="font-serif text-xl font-medium sm:text-2xl">
                 Quản lý tồn kho
@@ -355,14 +354,12 @@ export default function InventoryDashboard() {
             </div>
             <div className="flex items-center gap-2">
               <Link
-                href="/"
-                className="hidden items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-xs font-medium text-ink transition hover:border-olive sm:inline-flex"
+                href="/staff"
+                className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-xs font-medium text-ink transition hover:border-olive"
               >
-                Xem cửa hàng
+                <ArrowLeft size={14} />
+                Bảng điều khiển
               </Link>
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-clay/15 text-xs font-semibold text-clay">
-                LY
-              </span>
             </div>
           </div>
         </header>
@@ -370,7 +367,7 @@ export default function InventoryDashboard() {
         <div id="inventory" className="mx-auto max-w-[1500px] px-5 py-8 sm:px-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-sm text-muted">Không gian quản lý cửa hàng</p>
+              <p className="text-sm text-muted">Kho hàng · Sản phẩm đang bán</p>
               <h2 className="mt-1 font-serif text-3xl font-medium tracking-tight">
                 Tổng quan cửa hàng
               </h2>

@@ -27,18 +27,31 @@ export interface ShippingAddress {
   street: string;
 }
 
+export type OrderStatus =
+  | "pending_payment"
+  | "confirmed"
+  | "processing"
+  | "picked_up"
+  | "in_transit"
+  | "shipped"
+  | "delivered"
+  | "cancelled";
+
 export interface Order {
   id: string;
   orderNumber: string;
-  status: string;
+  status: OrderStatus;
   paymentMethod: "cod" | "vnpay" | "bank_qr";
   paymentStatus: string;
   subtotal: number;
   shippingFee: number;
   discountAmount: number;
   total: number;
+  voucherCode: string | null;
   shippingAddress: ShippingAddress;
+  shippingCarrier: string | null;
   trackingNumber: string | null;
+  estimatedDeliveryDate: string | null;
   createdAt: string;
   items: Array<{
     productId: string;
@@ -67,6 +80,12 @@ const commerceApi = {
       paymentUrl?: string;
       qrImageUrl?: string;
     }>("/orders", data),
+  validateVoucher: (code: string) =>
+    apiClient.post<{
+      code: string;
+      subtotal: number;
+      discountAmount: number;
+    }>("/vouchers/validate", { code }),
   getCodSettings: () =>
     apiClient.get<{
       enabled: boolean;

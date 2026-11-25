@@ -1,6 +1,7 @@
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
+import { CheckCircle2, Tag, X } from "lucide-react";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import commerceApi, { CartItem, ShippingAddress } from "../../api/commerceApi";
@@ -14,6 +15,31 @@ const emptyAddress: ShippingAddress = {
   recipientName: "", phone: "", province: "", district: "", ward: "", street: "",
 };
 
+const getApiErrorMessage = (
+  error: unknown,
+  fallback = "Không thể áp dụng mã ưu đãi. Vui lòng kiểm tra lại.",
+) => {
+  const message =
+    typeof error === "object" &&
+    error !== null &&
+    "response" in error &&
+    typeof error.response === "object" &&
+    error.response !== null &&
+    "data" in error.response &&
+    typeof error.response.data === "object" &&
+    error.response.data !== null &&
+    "message" in error.response.data
+      ? String(error.response.data.message)
+      : "";
+  const localizedMessages: Record<string, string> = {
+    "Voucher code format is invalid.": "Định dạng mã ưu đãi không hợp lệ.",
+    "Voucher is invalid or expired.": "Mã ưu đãi không hợp lệ hoặc đã hết hạn.",
+    "Order subtotal does not meet the voucher minimum.": "Đơn hàng chưa đạt giá trị tối thiểu của mã ưu đãi.",
+    "Voucher usage limit has been reached.": "Mã ưu đãi đã hết lượt sử dụng.",
+  };
+  return localizedMessages[message] || message || fallback;
+};
+
 const CheckoutPage: NextPageWithLayout = () => {
   const router = useRouter();
   const [items, setItems] = useState<CartItem[]>([]);
@@ -21,6 +47,13 @@ const CheckoutPage: NextPageWithLayout = () => {
   const [address, setAddress] = useState(emptyAddress);
   const [paymentMethod, setPaymentMethod] = useState<"cod" | "vnpay" | "bank_qr">("cod");
   const [voucherCode, setVoucherCode] = useState("");
+  const [voucherPreview, setVoucherPreview] = useState<{
+    code: string;
+    subtotal: number;
+    discountAmount: number;
+  } | null>(null);
+  const [voucherError, setVoucherError] = useState("");
+  const [applyingVoucher, setApplyingVoucher] = useState(false);
   const [qr, setQr] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const submissionInFlight = useRef(false);
@@ -38,12 +71,46 @@ const CheckoutPage: NextPageWithLayout = () => {
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const codAreas = cod?.allowedProvinces || [];
-  const estimatedFee = paymentMethod === "cod" && cod?.enabled &&
-    (!cod.freeShippingThreshold || subtotal < cod.freeShippingThreshold) ? cod.fee : 0;
+  const discountedSubtotal = subtotal - (voucherPreview?.discountAmount || 0);
+  const estimatedFee =
+    paymentMethod === "cod" &&
+    cod?.enabled &&
+    (cod.freeShippingThreshold === null ||
+      discountedSubtotal < cod.freeShippingThreshold)
+      ? cod.fee
+      : 0;
+  const estimatedTotal = discountedSubtotal + estimatedFee;
+
+  const applyVoucher = async () => {
+    const code = voucherCode.trim().toUpperCase();
+    if (!code) {
+      setVoucherPreview(null);
+      setVoucherError("Vui lòng nhập mã ưu đãi.");
+      return;
+    }
+
+    setApplyingVoucher(true);
+    setVoucherError("");
+    try {
+      const { data } = await commerceApi.validateVoucher(code);
+      setVoucherCode(data.code);
+      setVoucherPreview(data);
+      toast.success("Mã ưu đãi đã được áp dụng.");
+    } catch (error) {
+      setVoucherPreview(null);
+      setVoucherError(getApiErrorMessage(error));
+    } finally {
+      setApplyingVoucher(false);
+    }
+  };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (submissionInFlight.current) return;
+    if (voucherCode.trim() && !voucherPreview) {
+      setVoucherError("Hãy xác nhận mã ưu đãi trước khi đặt hàng.");
+      return;
+    }
     submissionInFlight.current = true;
     setSubmitting(true);
     try {
@@ -51,7 +118,7 @@ const CheckoutPage: NextPageWithLayout = () => {
       const { data } = await commerceApi.createOrder({
         address,
         paymentMethod,
-        voucherCode: voucherCode.trim() || undefined,
+        voucherCode: voucherPreview?.code,
       });
       if (data.paymentUrl) {
         window.location.assign(data.paymentUrl);
@@ -65,14 +132,9 @@ const CheckoutPage: NextPageWithLayout = () => {
       toast.success(`Đặt hàng thành công: ${data.order.orderNumber}`);
       await router.push("/account?tab=orders");
     } catch (error) {
-      const message =
-        typeof error === "object" && error !== null && "response" in error &&
-        typeof error.response === "object" && error.response !== null &&
-        "data" in error.response && typeof error.response.data === "object" &&
-        error.response.data !== null && "message" in error.response.data
-          ? String(error.response.data.message)
-          : "Không thể tạo đơn hàng. Vui lòng thử lại.";
-      toast.error(message);
+      toast.error(
+        getApiErrorMessage(error, "Không thể tạo đơn hàng. Vui lòng thử lại."),
+      );
     } finally {
       submissionInFlight.current = false;
       setSubmitting(false);
@@ -108,7 +170,16 @@ const CheckoutPage: NextPageWithLayout = () => {
                       ["street", "Địa chỉ cụ thể"],
                     ] as const).map(([field, label]) => (
                       <label key={field} className="text-sm">{label}
-                        <input required value={address[field]} onChange={(event) => setAddress({ ...address, [field]: event.target.value })} className="mt-2 h-11 w-full rounded-xl border border-line bg-white/80 px-3" />
+                        <input
+                          required
+                          maxLength={field === "street" ? 300 : 100}
+                          type={field === "phone" ? "tel" : "text"}
+                          inputMode={field === "phone" ? "tel" : undefined}
+                          pattern={field === "phone" ? "[+]?[0-9 ()-]{8,20}" : undefined}
+                          value={address[field]}
+                          onChange={(event) => setAddress({ ...address, [field]: event.target.value })}
+                          className="mt-2 h-11 w-full rounded-xl border border-line bg-white/80 px-3"
+                        />
                       </label>
                     ))}
                   </div>
@@ -135,12 +206,74 @@ const CheckoutPage: NextPageWithLayout = () => {
                 <div className="mt-4 max-h-48 space-y-3 overflow-auto">
                   {items.map((item) => <div key={item.productId} className="flex justify-between gap-3 text-sm"><span>{item.name} × {item.quantity}</span><span className="shrink-0">{money(item.price * item.quantity)}</span></div>)}
                 </div>
-                <label className="mt-5 block text-sm">Mã ưu đãi<input value={voucherCode} onChange={(event) => setVoucherCode(event.target.value)} placeholder="Nhập mã voucher" className="mt-2 h-11 w-full rounded-xl border border-line bg-white px-3" /></label>
+                <div className="mt-5">
+                  <label htmlFor="voucher-code" className="block text-sm">Mã ưu đãi</label>
+                  <div className="mt-2 flex gap-2">
+                    <input
+                      id="voucher-code"
+                      value={voucherCode}
+                      onChange={(event) => {
+                        setVoucherCode(event.target.value.toUpperCase());
+                        setVoucherPreview(null);
+                        setVoucherError("");
+                      }}
+                      maxLength={32}
+                      pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,31}"
+                      title="Mã gồm 3–32 ký tự: chữ, số, gạch ngang hoặc gạch dưới."
+                      placeholder="Nhập mã voucher"
+                      aria-describedby={voucherError ? "voucher-error" : undefined}
+                      className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-white px-3 uppercase"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void applyVoucher()}
+                      disabled={applyingVoucher}
+                      className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-olive px-4 text-sm font-medium text-white hover:bg-ink disabled:opacity-50"
+                    >
+                      <Tag size={15} />
+                      {applyingVoucher ? "Đang kiểm tra" : "Áp dụng"}
+                    </button>
+                  </div>
+                  {voucherError && (
+                    <p id="voucher-error" className="mt-2 text-xs text-rose-700" role="alert">
+                      {voucherError}
+                    </p>
+                  )}
+                  {voucherPreview && (
+                    <div className="mt-3 flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-900" role="status">
+                      <div className="flex items-start gap-2">
+                        <CheckCircle2 size={17} className="mt-0.5 shrink-0" />
+                        <div className="text-xs">
+                          <p className="font-semibold">{voucherPreview.code} đã được áp dụng</p>
+                          <p className="mt-1">Tiết kiệm {money(voucherPreview.discountAmount)}</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Bỏ mã ưu đãi"
+                        onClick={() => {
+                          setVoucherCode("");
+                          setVoucherPreview(null);
+                          setVoucherError("");
+                        }}
+                        className="rounded-full p-1 hover:bg-emerald-100"
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <div className="mt-5 space-y-2 border-t border-line pt-4 text-sm">
                   <div className="flex justify-between"><span>Tạm tính</span><span>{money(subtotal)}</span></div>
-                  <div className="flex justify-between"><span>Phí COD dự kiến</span><span>{money(estimatedFee)}</span></div>
-                  <p className="text-xs text-muted">Voucher và điều kiện giao hàng được xác nhận khi tạo đơn.</p>
-                  <div className="flex justify-between pt-2 text-base font-semibold"><span>Thành tiền dự kiến</span><span>{money(subtotal + estimatedFee)}</span></div>
+                  {voucherPreview && (
+                    <div className="flex justify-between text-emerald-800">
+                      <span>Ưu đãi · {voucherPreview.code}</span>
+                      <span>−{money(voucherPreview.discountAmount)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between"><span>Phí giao hàng dự kiến</span><span>{money(estimatedFee)}</span></div>
+                  {!voucherPreview && <p className="text-xs text-muted">Áp dụng mã để xem số tiền được giảm trước khi đặt hàng.</p>}
+                  <div className="flex justify-between border-t border-line pt-3 text-base font-semibold"><span>Thành tiền dự kiến</span><span>{money(estimatedTotal)}</span></div>
                 </div>
                 <button disabled={submitting || !items.length} className="mt-6 h-12 w-full rounded-full bg-ink text-sm font-semibold text-white hover:bg-olive disabled:opacity-50">{submitting ? "Đang tạo đơn..." : "Đặt hàng"}</button>
               </aside>
