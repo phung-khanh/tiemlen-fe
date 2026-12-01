@@ -27,7 +27,51 @@ export default function ProductDetailsModal({
   const [rating, setRating] = useState(10);
   const [comment, setComment] = useState("");
   const [addingToCart, setAddingToCart] = useState(false);
+  const [personalState, setPersonalState] = useState({
+    favorites: false,
+    saved: false,
+  });
+  const [personalLoading, setPersonalLoading] = useState(false);
+  const [updatingPersonalList, setUpdatingPersonalList] = useState<
+    "favorites" | "saved" | null
+  >(null);
   const addToCartInFlight = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    const loadPersonalState = async () => {
+      setPersonalState({ favorites: false, saved: false });
+      if (!window.localStorage.getItem(TOKEN_STORAGE_KEY)) {
+        setPersonalState({ favorites: false, saved: false });
+        setPersonalLoading(false);
+        return;
+      }
+
+      setPersonalLoading(true);
+      try {
+        const [favorites, saved] = await Promise.all([
+          commerceApi.getPersonalProducts("favorites"),
+          commerceApi.getPersonalProducts("saved"),
+        ]);
+        if (!active) return;
+        setPersonalState({
+          favorites: favorites.data.some((item) => item.id === product.id),
+          saved: saved.data.some((item) => item.id === product.id),
+        });
+      } catch {
+        if (active) toast.error("Không thể tải trạng thái yêu thích.");
+      } finally {
+        if (active) setPersonalLoading(false);
+      }
+    };
+
+    void loadPersonalState();
+    window.addEventListener("store-auth-changed", loadPersonalState);
+    return () => {
+      active = false;
+      window.removeEventListener("store-auth-changed", loadPersonalState);
+    };
+  }, [product.id]);
 
   useEffect(() => {
     commerceApi
@@ -38,21 +82,26 @@ export default function ProductDetailsModal({
 
   const updatePersonalList = async (kind: "favorites" | "saved") => {
     if (!window.localStorage.getItem(TOKEN_STORAGE_KEY)) {
-      toast.error("Đăng nhập Google để lưu sản phẩm.");
+      toast.error("Vui lòng đăng nhập để lưu sản phẩm.");
       return;
     }
+    if (updatingPersonalList) return;
+    setUpdatingPersonalList(kind);
     try {
       const { data } = await commerceApi.togglePersonalProduct(kind, product.id);
+      setPersonalState((current) => ({ ...current, [kind]: data.saved }));
       toast.success(data.saved ? "Đã lưu sản phẩm." : "Đã bỏ khỏi danh sách.");
     } catch {
       toast.error("Không thể cập nhật danh sách.");
+    } finally {
+      setUpdatingPersonalList(null);
     }
   };
 
   const addToCart = async () => {
     if (addToCartInFlight.current) return;
     if (!window.localStorage.getItem(TOKEN_STORAGE_KEY)) {
-      toast.error("Đăng nhập Google để thêm vào giỏ hàng.");
+      toast.error("Vui lòng đăng nhập để thêm vào giỏ hàng.");
       return;
     }
     addToCartInFlight.current = true;
@@ -144,11 +193,27 @@ export default function ProductDetailsModal({
             <button type="button" disabled={!product.stockQuantity || addingToCart} onClick={() => void addToCart()} className="col-span-1 inline-flex items-center justify-center gap-2 rounded-full bg-ink px-3 py-3 text-xs font-semibold text-white hover:bg-olive disabled:opacity-50">
               <ShoppingBag size={15} /> {addingToCart ? "Đang thêm..." : "Mua"}
             </button>
-            <button type="button" onClick={() => void updatePersonalList("favorites")} aria-label="Thêm vào yêu thích" className="inline-flex items-center justify-center gap-1 rounded-full border border-line px-2 py-3 text-xs hover:bg-white">
-              <Heart size={15} /> Yêu thích
+            <button
+              type="button"
+              onClick={() => void updatePersonalList("favorites")}
+              disabled={personalLoading || updatingPersonalList !== null}
+              aria-label={personalState.favorites ? "Bỏ yêu thích" : "Thêm vào yêu thích"}
+              aria-pressed={personalState.favorites}
+              className={`inline-flex items-center justify-center gap-1 rounded-full border px-2 py-3 text-xs transition disabled:opacity-50 ${personalState.favorites ? "border-clay bg-clay/10 text-clay" : "border-line hover:bg-white"}`}
+            >
+              <Heart size={15} fill={personalState.favorites ? "currentColor" : "none"} />
+              {personalState.favorites ? "Đã thích" : "Yêu thích"}
             </button>
-            <button type="button" onClick={() => void updatePersonalList("saved")} aria-label="Để dành mua sau" className="inline-flex items-center justify-center gap-1 rounded-full border border-line px-2 py-3 text-xs hover:bg-white">
-              <Bookmark size={15} /> Để dành
+            <button
+              type="button"
+              onClick={() => void updatePersonalList("saved")}
+              disabled={personalLoading || updatingPersonalList !== null}
+              aria-label={personalState.saved ? "Bỏ khỏi danh sách để dành" : "Để dành mua sau"}
+              aria-pressed={personalState.saved}
+              className={`inline-flex items-center justify-center gap-1 rounded-full border px-2 py-3 text-xs transition disabled:opacity-50 ${personalState.saved ? "border-olive bg-olive/10 text-olive" : "border-line hover:bg-white"}`}
+            >
+              <Bookmark size={15} fill={personalState.saved ? "currentColor" : "none"} />
+              {personalState.saved ? "Đã lưu" : "Để dành"}
             </button>
           </div>
           <section className="mt-7 border-t border-line pt-5">

@@ -1,14 +1,16 @@
 @import "tailwindcss";
 
 @theme {
-  --color-sand-50: #f7f5ef;
-  --color-sand-100: #eeeae0;
-  --color-sand-200: #e4ded1;
-  --color-ink: #252b25;
-  --color-olive: #65715a;
-  --color-clay: #bd795f;
-  --color-line: #e8e4da;
-  --color-muted: #85877f;
+  --color-sand-50: #faf7f0;
+  --color-sand-100: #f1ebdf;
+  --color-sand-200: #e7dece;
+  --color-ink: #302923;
+  --color-olive: #69765f;
+  --color-clay: #c17b67;
+  --color-blush: #f3e5df;
+  --color-yarn: #d6aa83;
+  --color-line: #ebe3d8;
+  --color-muted: #817b73;
   --font-sans: "Avenir Next", Avenir, "Segoe UI", sans-serif;
   --font-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia,
     serif;
@@ -16,8 +18,8 @@
 
 :root {
   color-scheme: light;
-  background: #f7f5ef;
-  color: #252b25;
+  background: #faf7f0;
+  color: #302923;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -43,11 +45,11 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid #65715a;
+  outline: 2px solid #69765f;
   outline-offset: 3px;
 }
 
 ::selection {
-  background: #bd795f;
+  background: #c17b67;
   color: #fff;
 }

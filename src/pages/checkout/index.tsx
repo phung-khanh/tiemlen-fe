@@ -1,12 +1,13 @@
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { CheckCircle2, Tag, X } from "lucide-react";
+import { CheckCircle2, LocateFixed, Tag, X } from "lucide-react";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import commerceApi, { CartItem, ShippingAddress } from "../../api/commerceApi";
 import type { NextPageWithLayout } from "../../components/layouts/types";
 import StoreLayout from "../../components/layouts/StoreLayout";
+import { checkoutAddressSchema } from "../../lib/validation/schemas";
 
 const money = (value: number) =>
   new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(value);
@@ -56,6 +57,7 @@ const CheckoutPage: NextPageWithLayout = () => {
   const [applyingVoucher, setApplyingVoucher] = useState(false);
   const [qr, setQr] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [locating, setLocating] = useState(false);
   const submissionInFlight = useRef(false);
 
   useEffect(() => {
@@ -66,7 +68,7 @@ const CheckoutPage: NextPageWithLayout = () => {
         if (!settings.data.enabled) setPaymentMethod("vnpay");
         if (addresses.data[0]) setAddress(addresses.data[0]);
       })
-      .catch(() => toast.error("Vui lòng đăng nhập Google trước khi thanh toán."));
+      .catch(() => toast.error("Vui lòng đăng nhập trước khi thanh toán."));
   }, []);
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -80,6 +82,74 @@ const CheckoutPage: NextPageWithLayout = () => {
       ? cod.fee
       : 0;
   const estimatedTotal = discountedSubtotal + estimatedFee;
+
+  const fillAddressFromCurrentLocation = async () => {
+    if (!navigator.geolocation) {
+      toast.error("Thiết bị hoặc trình duyệt chưa hỗ trợ định vị.");
+      return;
+    }
+
+    setLocating(true);
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: false,
+          timeout: 12_000,
+          maximumAge: 60_000,
+        });
+      });
+      const url = new URL("https://photon.komoot.io/reverse");
+      url.searchParams.set("lat", String(position.coords.latitude));
+      url.searchParams.set("lon", String(position.coords.longitude));
+      url.searchParams.set("lang", "vi");
+      url.searchParams.set("limit", "1");
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("Reverse geocoding request failed.");
+      const result = (await response.json()) as {
+        features?: Array<{ properties?: Record<string, unknown> }>;
+      };
+      const place = result.features?.[0]?.properties;
+      if (!place) throw new Error("No address found for these coordinates.");
+
+      const value = (...keys: string[]) => {
+        for (const key of keys) {
+          const candidate = place[key];
+          if (typeof candidate === "string" && candidate.trim()) {
+            return candidate.trim();
+          }
+        }
+        return "";
+      };
+      const street = [value("housenumber"), value("street", "name")]
+        .filter(Boolean)
+        .join(" ");
+      setAddress((current) => ({
+        ...current,
+        province: value("state", "city") || current.province,
+        district: value("county", "city") || current.district,
+        ward: value("district", "suburb", "locality") || current.ward,
+        street: street || current.street,
+      }));
+      toast.success("Đã điền địa chỉ gần vị trí hiện tại. Vui lòng kiểm tra lại.");
+    } catch (error) {
+      const locationErrorCode =
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        typeof error.code === "number"
+          ? error.code
+          : null;
+      const message =
+        locationErrorCode !== null
+          ? locationErrorCode === 1
+            ? "Bạn chưa cấp quyền truy cập vị trí."
+            : "Không thể xác định vị trí lúc này."
+          : "Không thể tìm địa chỉ gần vị trí này. Bạn có thể nhập thủ công.";
+      toast.error(message);
+    } finally {
+      setLocating(false);
+    }
+  };
 
   const applyVoucher = async () => {
     const code = voucherCode.trim().toUpperCase();
@@ -111,12 +181,25 @@ const CheckoutPage: NextPageWithLayout = () => {
       setVoucherError("Hãy xác nhận mã ưu đãi trước khi đặt hàng.");
       return;
     }
+    let validatedAddress: ShippingAddress;
+    try {
+      validatedAddress = await checkoutAddressSchema.validate(address, {
+        abortEarly: false,
+      });
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message.split("\n")[0]
+          : "Vui lòng kiểm tra lại địa chỉ nhận hàng.",
+      );
+      return;
+    }
     submissionInFlight.current = true;
     setSubmitting(true);
     try {
-      await commerceApi.saveAddress(address);
+      await commerceApi.saveAddress(validatedAddress);
       const { data } = await commerceApi.createOrder({
-        address,
+        address: validatedAddress,
         paymentMethod,
         voucherCode: voucherPreview?.code,
       });
@@ -182,6 +265,22 @@ const CheckoutPage: NextPageWithLayout = () => {
                         />
                       </label>
                     ))}
+                  </div>
+                  <div className="mt-5 rounded-2xl bg-sand-50 p-4">
+                    <button
+                      type="button"
+                      onClick={() => void fillAddressFromCurrentLocation()}
+                      disabled={locating}
+                      className="inline-flex items-center gap-2 rounded-full border border-olive px-4 py-2.5 text-sm font-medium text-olive transition hover:bg-olive hover:text-white disabled:opacity-50"
+                    >
+                      <LocateFixed size={16} />
+                      {locating ? "Đang xác định vị trí..." : "Dùng vị trí hiện tại"}
+                    </button>
+                    <p className="mt-2 text-xs leading-5 text-muted">
+                      Trình duyệt sẽ yêu cầu quyền vị trí. Địa chỉ bản đồ chỉ là gợi ý;
+                      tọa độ được gửi đến dịch vụ Photon để tìm địa chỉ. Vui lòng kiểm
+                      tra trước khi đặt hàng.
+                    </p>
                   </div>
                 </section>
                 <section className="rounded-3xl border border-white/70 bg-white/65 p-6 backdrop-blur-2xl sm:p-8">

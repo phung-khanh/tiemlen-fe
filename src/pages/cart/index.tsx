@@ -33,7 +33,7 @@ const CartPage: NextPageWithLayout = () => {
       const { data } = await commerceApi.getCart();
       setItems(data);
     } catch {
-      toast.error("Đăng nhập Google để xem giỏ hàng.");
+      toast.error("Vui lòng đăng nhập để xem giỏ hàng.");
     } finally {
       setLoading(false);
     }
